@@ -21,9 +21,9 @@ svg{
   /* Light Theme Variables */
   --color-text-light: #12354E;
   --color-background-light: #FAF4E5;
-  --color-pink-light: #F8B6BA;
-  --color-green-light: #B7C2A9;
-  --color-blue-light: #0093A5;
+  --color-pink-light: ##F8B6BA;
+  --color-green-light: ##FDBF68;
+  --color-blue-light: ##986F2D;
 
   /* Dark Theme Variables */
   --color-text-dark: #FAF4E5;
