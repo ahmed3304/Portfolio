@@ -11,7 +11,7 @@
     "@ashthornton/asscroll": "^2.0.7",
     "events": "^3.3.0",
     "gsap": "^3.10.4",
-    "lil-gui": "^0.16.1",
+    "lil-gui": "^0.21.0",
     "three": "^0.141.0",
     "vite": "^7.3.7"
   },
