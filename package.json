@@ -13,7 +13,7 @@
     "gsap": "^3.10.4",
     "lil-gui": "^0.21.0",
     "three": "^0.187.0",
-    "vite": "^7.3.7"
+    "vite": "^8.0.0"
   },
   "dependencies": {
     "@shieldfont/react": "^0.3.5"
