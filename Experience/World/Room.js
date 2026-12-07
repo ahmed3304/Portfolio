@@ -10,9 +10,9 @@ import { RectAreaLightHelper } from "three/examples/jsm/helpers/RectAreaLightHel
 const LAMP_GLOW = {
     debugAlwaysOn: false, // true = glow immediately, ignoring theme and scroll (for testing)
     lightColor: 0xffd9a0, // warm white. Use 0xffffff for a neutral light
-    lightIntensity: 1.1, // strength of the light; lower = subtler pool of light
+    lightIntensity: 1.5, // strength of the light; lower = subtler pool of light
     glassColor: 0xffc46b, // emissive colour of the "fdsa" material (the lamp's glass)
-    glassIntensity: 1.1, // how bright the glass gets
+    glassIntensity: 1.5, // how bright the glass gets
     fadeSpeed: 0.08, // fade in/out speed per frame (higher = faster)
 };
 
