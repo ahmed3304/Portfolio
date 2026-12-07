@@ -4,19 +4,26 @@ import GSAP from "gsap";
 import { RectAreaLightHelper } from "three/examples/jsm/helpers/RectAreaLightHelper.js";
 
 // Lamp glow (dark mode) ------------------------------------------------
-// A warm point light inside the lamp + an emissive glow on the lamp itself.
+// A warm point light inside the lamp's glass + an emissive glow on the glass only.
 // It follows the page's dark-theme class directly (no other file needed) and
 // stays off until the lamp pops in on the third scroll section.
 const LAMP_GLOW = {
     debugAlwaysOn: false, // true = glow immediately, ignoring theme and scroll (for testing)
     lightColor: 0xffd9a0, // warm white. Use 0xffffff for a neutral light
-    lightIntensity: 2.5, // strength of the light; lower = subtler pool of light
+    lightIntensity: 1.1, // strength of the light; lower = subtler pool of light
     glassColor: 0xffc46b, // emissive colour of the "fdsa" material (the lamp's glass)
-    glassIntensity: 1.6, // how bright the glass gets
-    bodyColor: 0xffb870, // emissive colour of the rest of the lamp
-    bodyIntensity: 0, // how much the rest of the lamp lifts (0 = none)
+    glassIntensity: 1.1, // how bright the glass gets
     fadeSpeed: 0.08, // fade in/out speed per frame (higher = faster)
 };
+
+// Picture on the shelf -------------------------------------------------
+// The model's picture is the "profile pic" material on the Shelves object
+// (a surprised-Pikachu PNG embedded in the .glb). To replace it, put your
+// image in public/textures/ and set the path below. If the file can't be
+// loaded, the original picture stays. Set to null to always keep the original.
+// Tip: the frame is roughly square (about 1.6 wide x 1.8 tall), so a square
+// or slightly portrait image fits without stretching.
+const SHELF_PICTURE = "/textures/musashi.jpg";
 
 export default class Room {
     constructor() {
@@ -114,6 +121,7 @@ export default class Room {
         this.roomChildren["rectLight"] = rectLight;
 
         this.setLampLight();
+        this.setShelfPicture();
 
         // const rectLightHelper = new RectAreaLightHelper(rectLight);
         // rectLight.add(rectLightHelper);
@@ -121,6 +129,45 @@ export default class Room {
 
         this.scene.add(this.actualRoom);
         this.actualRoom.scale.set(0.11, 0.11, 0.11);
+    }
+
+    setShelfPicture() {
+        if (!SHELF_PICTURE) return;
+        const shelves = this.roomChildren.shelves;
+        if (!shelves) return;
+
+        new THREE.TextureLoader().load(
+            SHELF_PICTURE,
+            (texture) => {
+                texture.flipY = false; // glTF UV convention, same as the original picture
+                texture.encoding = THREE.sRGBEncoding; // matches the renderer's output
+                const gl = this.experience.renderer?.renderer;
+                if (gl) texture.anisotropy = gl.capabilities.getMaxAnisotropy();
+
+                let swapped = false;
+                shelves.traverse((obj) => {
+                    if (
+                        obj.isMesh &&
+                        obj.material &&
+                        obj.material.name === "profile pic"
+                    ) {
+                        obj.material.map = texture;
+                        obj.material.needsUpdate = true;
+                        swapped = true;
+                    }
+                });
+                console.info(
+                    swapped
+                        ? `[shelf] picture replaced with ${SHELF_PICTURE}`
+                        : "[shelf] no 'profile pic' material found on the shelves"
+                );
+            },
+            undefined,
+            () =>
+                console.warn(
+                    `[shelf] couldn't load ${SHELF_PICTURE}, keeping the original picture`
+                )
+        );
     }
 
     setLampLight() {
@@ -135,34 +182,37 @@ export default class Room {
             value: document.body.classList.contains("dark-theme") ? 1 : 0,
         };
 
-        // Collect the lamp's materials and find the centre of its geometry.
+        // Find the lamp's glass (material "fdsa") and the centre of its geometry.
         // (The lamp is at scale 0 right now, so read the geometry directly.)
-        const box = new THREE.Box3();
-        this.lampMaterials = [];
+        const glassBox = new THREE.Box3();
+        const lampBox = new THREE.Box3();
+        this.lampMaterials = []; // only the glass gets the emissive glow
         lamp.traverse((obj) => {
             if (!obj.isMesh) return;
             obj.geometry.computeBoundingBox();
-            box.union(obj.geometry.boundingBox);
-            if (!this.lampMaterials.includes(obj.material)) {
-                this.lampMaterials.push(obj.material);
+            lampBox.union(obj.geometry.boundingBox);
+            if (obj.material && obj.material.name === "fdsa") {
+                glassBox.union(obj.geometry.boundingBox);
+                if (!this.lampMaterials.includes(obj.material)) {
+                    this.lampMaterials.push(obj.material);
+                }
             }
         });
-        const center = box.isEmpty()
+        if (!this.lampMaterials.length) {
+            console.warn("[lamp] no 'fdsa' glass material found, using the lamp's centre and no emissive");
+        }
+        // Light sits in the middle of the glass (falls back to the whole lamp)
+        const sourceBox = glassBox.isEmpty() ? lampBox : glassBox;
+        const center = sourceBox.isEmpty()
             ? new THREE.Vector3(0, 1, 0)
-            : box.getCenter(new THREE.Vector3());
+            : sourceBox.getCenter(new THREE.Vector3());
         center.applyQuaternion(lamp.quaternion).add(lamp.position);
 
-        // Emissive glow, starts off
+        // Emissive glow on the glass only, starts off
         this.lampMaterials.forEach((material) => {
             if (!material.emissive) return;
-            const isGlass = material.name === "fdsa";
-            material.emissive.set(
-                isGlass ? LAMP_GLOW.glassColor : LAMP_GLOW.bodyColor
-            );
+            material.emissive.set(LAMP_GLOW.glassColor);
             material.emissiveIntensity = 0;
-            material.userData.glowMax = isGlass
-                ? LAMP_GLOW.glassIntensity
-                : LAMP_GLOW.bodyIntensity;
         });
 
         // Point light (decay 2 = physically correct, matches the renderer)
@@ -176,7 +226,7 @@ export default class Room {
         console.info(
             "[lamp] ready. light at",
             center.toArray().map((n) => +n.toFixed(2)),
-            "| materials:",
+            "| glass materials:",
             this.lampMaterials.map((m) => m.name)
         );
     }
@@ -239,7 +289,7 @@ export default class Room {
 
             this.lampMaterials.forEach((material) => {
                 if (material.emissive) {
-                    material.emissiveIntensity = material.userData.glowMax * glow;
+                    material.emissiveIntensity = LAMP_GLOW.glassIntensity * glow;
                 }
             });
         }
